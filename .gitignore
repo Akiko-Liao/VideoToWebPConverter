@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+*.log
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.gif
+*.webm
+*.flv
+output/
+temp_input/
+temp_*/
+.vscode/
