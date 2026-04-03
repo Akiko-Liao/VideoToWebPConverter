@@ -3,482 +3,953 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>视频转 WebP 转换工具</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <title>MP4 转 WebP</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        /* ===== 变量 ===== */
+        :root {
+            --bg-start: #e8eaf6;
+            --bg-end: #f5f7fa;
+            --card-bg: #ffffff;
+            --card-shadow: 0 8px 32px rgba(0,0,0,0.08);
+            --card-radius: 20px;
+            --accent: #6366f1;
+            --accent-hover: #4f46e5;
+            --accent-light: rgba(99,102,241,0.12);
+            --success: #22c55e;
+            --success-light: rgba(34,197,94,0.12);
+            --danger: #ef4444;
+            --danger-light: rgba(239,68,68,0.10);
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border: #e2e8f0;
+            --drop-border: #c7d2fe;
+            --drop-hover-bg: #eef2ff;
         }
+
+        /* ===== 基础重置 ===== */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', sans-serif;
+            background: linear-gradient(135deg, var(--bg-start) 0%, var(--bg-end) 100%);
             min-height: 100vh;
-            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            color: var(--text-primary);
         }
 
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
+        /* ===== 主容器 ===== */
+        .app {
+            width: 100%;
+            max-width: 560px;
         }
 
+        /* ===== 标题区 ===== */
         .header {
             text-align: center;
-            color: white;
-            margin-bottom: 30px;
+            margin-bottom: 28px;
         }
 
         .header h1 {
-            font-size: 2.5rem;
-            margin-bottom: 10px;
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            letter-spacing: -0.02em;
         }
 
         .header p {
-            opacity: 0.9;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-top: 6px;
         }
 
+        /* ===== 卡片 ===== */
         .card {
-            background: white;
+            background: var(--card-bg);
+            border-radius: var(--card-radius);
+            box-shadow: var(--card-shadow);
+            padding: 36px 32px;
+            margin-bottom: 16px;
+        }
+
+        /* ===== 拖拽区 ===== */
+        .drop-zone {
+            position: relative;
+            border: 2.5px dashed var(--drop-border);
             border-radius: 16px;
-            padding: 30px;
-            margin-bottom: 20px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
-        }
-
-        .card h2 {
-            color: #333;
-            margin-bottom: 20px;
-            font-size: 1.2rem;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .card h2::before {
-            content: '';
-            display: inline-block;
-            width: 4px;
-            height: 20px;
-            background: linear-gradient(135deg, #667eea, #764ba2);
-            border-radius: 2px;
-        }
-
-        .input-group {
-            margin-bottom: 15px;
-        }
-
-        .input-group label {
-            display: block;
-            color: #555;
-            margin-bottom: 8px;
-            font-weight: 500;
-        }
-
-        .file-input-wrapper {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-        }
-
-        .file-input-wrapper input[type="text"] {
-            flex: 1;
-            padding: 12px 16px;
-            border: 2px solid #e0e0e0;
-            border-radius: 10px;
-            font-size: 14px;
-            transition: border-color 0.3s;
-        }
-
-        .file-input-wrapper input[type="text"]:focus {
-            outline: none;
-            border-color: #667eea;
-        }
-
-        .btn {
-            padding: 12px 24px;
-            border: none;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 600;
+            padding: 56px 32px;
+            text-align: center;
             cursor: pointer;
-            transition: all 0.3s;
+            transition: all 0.25s ease;
+            background: #fafbff;
+            user-select: none;
+            outline: none;
         }
 
-        .btn-primary {
-            background: linear-gradient(135deg, #667eea, #764ba2);
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: var(--accent);
+            background: var(--drop-hover-bg);
+        }
+
+        .drop-zone.drag-over {
+            transform: scale(1.01);
+            box-shadow: 0 0 0 4px var(--accent-light), var(--card-shadow);
+        }
+
+        /* 空闲态图标 */
+        .drop-icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 16px;
+            background: var(--accent-light);
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            transition: transform 0.3s ease;
+        }
+
+        .drop-zone:hover .drop-icon {
+            transform: translateY(-4px) scale(1.05);
+        }
+
+        .drop-zone h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+
+        .drop-zone p {
+            font-size: 0.8125rem;
+            color: var(--text-secondary);
+        }
+
+        /* 点击上传 input */
+        .drop-zone input[type="file"] {
+            display: none;
+        }
+
+        /* ===== 文件信息区 ===== */
+        .file-info {
+            display: none;
+            align-items: center;
+            gap: 16px;
+            padding: 20px;
+            background: var(--accent-light);
+            border-radius: 14px;
+            margin-top: 20px;
+            animation: fadeInUp 0.3s ease;
+        }
+
+        .file-info.show { display: flex; }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .file-icon-wrap {
+            width: 52px;
+            height: 52px;
+            min-width: 52px;
+            background: white;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            box-shadow: 0 2px 8px rgba(99,102,241,0.15);
+        }
+
+        .file-details { flex: 1; min-width: 0; }
+
+        .file-name {
+            font-size: 0.9375rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .file-meta {
+            display: flex;
+            gap: 12px;
+            margin-top: 4px;
+            font-size: 0.8125rem;
+            color: var(--text-secondary);
+        }
+
+        .file-remove {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(239,68,68,0.1);
+            color: var(--danger);
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+
+        .file-remove:hover {
+            background: var(--danger);
             color: white;
+            transform: scale(1.1);
         }
 
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        /* ===== 高级选项 ===== */
+        .advanced-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 0;
+            cursor: pointer;
+            user-select: none;
+            border-top: 1px solid var(--border);
+            margin-top: 24px;
         }
 
-        .btn-primary:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-            transform: none;
+        .advanced-toggle span {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-secondary);
         }
 
-        .btn-secondary {
-            background: #f0f0f0;
-            color: #666;
+        .advanced-toggle .chevron {
+            font-size: 12px;
+            transition: transform 0.3s ease;
+            color: var(--text-secondary);
         }
 
-        .btn-secondary:hover {
-            background: #e0e0e0;
+        .advanced-toggle.open .chevron {
+            transform: rotate(180deg);
         }
 
-        .row {
+        .advanced-panel {
+            display: none;
+            padding-top: 20px;
+        }
+
+        .advanced-panel.open { display: block; }
+
+        .adv-row {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 15px;
+            gap: 16px;
+            margin-bottom: 16px;
         }
 
-        .param-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 15px;
-        }
+        .adv-row:last-child { margin-bottom: 0; }
 
-        .param-item label {
+        .adv-field label {
             display: block;
-            color: #555;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: var(--text-secondary);
             margin-bottom: 8px;
-            font-size: 13px;
         }
 
-        .param-item input {
+        .adv-field select,
+        .adv-field input[type="range"] {
             width: 100%;
-            padding: 10px 12px;
-            border: 2px solid #e0e0e0;
-            border-radius: 8px;
-            font-size: 14px;
-            text-align: center;
         }
 
-        .param-item input:focus {
-            outline: none;
-            border-color: #667eea;
+        select {
+            padding: 9px 12px;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            font-size: 0.875rem;
+            background: white;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: border-color 0.2s;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            padding-right: 30px;
         }
 
-        .checkbox-wrapper {
+        select:focus { outline: none; border-color: var(--accent); }
+
+        /* FPS 滑块 */
+        .fps-slider-wrap {
             display: flex;
             align-items: center;
-            gap: 8px;
-            margin-top: 15px;
+            gap: 10px;
         }
 
-        .checkbox-wrapper input[type="checkbox"] {
+        .fps-slider-wrap input[type="range"] {
+            flex: 1;
+            -webkit-appearance: none;
+            height: 4px;
+            border-radius: 2px;
+            background: var(--border);
+            outline: none;
+        }
+
+        .fps-slider-wrap input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
             width: 18px;
             height: 18px;
-            accent-color: #667eea;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            transition: transform 0.15s;
         }
 
-        .output-section {
-            text-align: center;
-            padding: 40px 20px;
+        .fps-slider-wrap input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
         }
 
-        .status {
-            padding: 15px 20px;
-            border-radius: 10px;
-            margin-top: 20px;
+        .fps-value {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--accent);
+            min-width: 36px;
+            text-align: right;
+        }
+
+        /* ===== 转换按钮 ===== */
+        .convert-btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 14px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            margin-top: 24px;
+            letter-spacing: 0.01em;
+        }
+
+        .convert-btn.idle {
+            background: var(--accent);
+            color: white;
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .convert-btn.ready {
+            background: var(--accent);
+            color: white;
+            box-shadow: 0 4px 16px rgba(99,102,241,0.35);
+        }
+
+        .convert-btn.ready:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(99,102,241,0.45);
+        }
+
+        .convert-btn.ready:active {
+            transform: translateY(0);
+        }
+
+        .convert-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        /* ===== 进度区 ===== */
+        .progress-section {
             display: none;
+            margin-top: 24px;
+            animation: fadeInUp 0.3s ease;
         }
 
-        .status.success {
-            background: #d4edda;
-            color: #155724;
-            display: block;
-        }
+        .progress-section.show { display: block; }
 
-        .status.error {
-            background: #f8d7da;
-            color: #721c24;
-            display: block;
-        }
-
-        .status.info {
-            background: #d1ecf1;
-            color: #0c5460;
-            display: block;
-        }
-
-        .progress {
-            display: none;
-            margin-top: 20px;
-        }
-
-        .progress-bar {
+        .progress-track {
             height: 8px;
-            background: #e0e0e0;
+            background: var(--border);
             border-radius: 4px;
             overflow: hidden;
         }
 
-        .progress-bar-fill {
+        .progress-fill {
             height: 100%;
-            background: linear-gradient(90deg, #667eea, #764ba2);
             width: 0%;
-            transition: width 0.3s;
+            background: linear-gradient(90deg, var(--accent), #818cf8);
+            border-radius: 4px;
+            transition: width 0.3s ease;
         }
 
-        .file-list {
-            margin-top: 20px;
-            max-height: 200px;
-            overflow-y: auto;
+        .progress-fill.done {
+            background: linear-gradient(90deg, var(--success), #4ade80);
         }
 
-        .file-item {
-            padding: 10px;
-            background: #f8f9fa;
-            border-radius: 8px;
-            margin-bottom: 8px;
+        .progress-text {
             display: flex;
             justify-content: space-between;
-            align-items: center;
+            margin-top: 10px;
+            font-size: 0.8125rem;
+            color: var(--text-secondary);
         }
 
-        .file-item.success {
-            border-left: 3px solid #28a745;
+        .progress-percent {
+            font-weight: 700;
+            color: var(--accent);
         }
 
-        .file-item.error {
-            border-left: 3px solid #dc3545;
-        }
-
-        .download-link {
-            color: #667eea;
-            text-decoration: none;
+        /* ===== 状态提示 ===== */
+        .status-msg {
+            text-align: center;
+            padding: 14px 20px;
+            border-radius: 12px;
+            font-size: 0.9375rem;
             font-weight: 600;
+            margin-top: 16px;
+            display: none;
+            animation: fadeInUp 0.3s ease;
         }
 
-        .download-link:hover {
-            text-decoration: underline;
+        .status-msg.show { display: block; }
+
+        .status-msg.success {
+            background: var(--success-light);
+            color: #16a34a;
         }
 
-        @media (max-width: 600px) {
-            .row, .param-grid {
-                grid-template-columns: 1fr;
-            }
+        .status-msg.error {
+            background: var(--danger-light);
+            color: var(--danger);
+        }
+
+        /* ===== 完成卡片 ===== */
+        .done-section {
+            display: none;
+            text-align: center;
+            padding: 32px 20px;
+            animation: fadeInUp 0.4s ease;
+        }
+
+        .done-section.show { display: block; }
+
+        .done-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .done-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+        }
+
+        .done-sub {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+        }
+
+        .done-ratio {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 18px;
+            background: var(--success-light);
+            color: #16a34a;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            font-weight: 700;
+            margin-bottom: 24px;
+        }
+
+        .download-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 13px 32px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 0.9375rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+            box-shadow: 0 4px 14px rgba(99,102,241,0.35);
+        }
+
+        .download-btn:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 18px rgba(99,102,241,0.45);
+        }
+
+        .retry-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 11px 24px;
+            background: white;
+            color: var(--text-secondary);
+            border: 1.5px solid var(--border);
+            border-radius: 12px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-left: 10px;
+            transition: all 0.2s;
+        }
+
+        .retry-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* ===== Toast ===== */
+        .toast {
+            position: fixed;
+            bottom: 32px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--text-primary);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+            transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+            z-index: 9999;
+            max-width: 90vw;
+            text-align: center;
+        }
+
+        .toast.show { transform: translateX(-50%) translateY(0); }
+
+        .toast.success { background: #16a34a; }
+        .toast.error { background: var(--danger); }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 480px) {
+            body { padding: 16px; }
+            .card { padding: 28px 20px; }
+            .adv-row { grid-template-columns: 1fr; }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>视频转 WebP 转换工具</h1>
-            <p>支持视频裁剪、批量转换、高质量输出</p>
-        </div>
+<div class="app">
 
-        <div class="card">
-            <h2>输入设置</h2>
-
-            <div class="input-group">
-                <label>选择视频文件</label>
-                <div class="file-input-wrapper">
-                    <input type="text" id="filePath" placeholder="选择视频文件路径..." readonly>
-                    <button class="btn btn-secondary" onclick="selectFile()">浏览文件</button>
-                </div>
-            </div>
-
-            <div class="input-group">
-                <label>或选择文件夹 (批量转换)</label>
-                <div class="file-input-wrapper">
-                    <input type="text" id="folderPath" placeholder="选择视频文件夹..." readonly>
-                    <button class="btn btn-secondary" onclick="selectFolder()">浏览文件夹</button>
-                </div>
-            </div>
-        </div>
-
-        <div class="card">
-            <h2>片段剪辑 (可选)</h2>
-            <div class="row">
-                <div class="input-group">
-                    <label>起始时间 (秒)</label>
-                    <input type="number" id="startTime" value="0" min="0" step="0.1">
-                </div>
-                <div class="input-group">
-                    <label>持续时间 (秒)</label>
-                    <input type="number" id="duration" value="" min="0" step="0.1" placeholder="留空=整个视频">
-                </div>
-            </div>
-        </div>
-
-        <div class="card">
-            <h2>输出参数</h2>
-            <div class="param-grid">
-                <div class="param-item">
-                    <label>质量 (1-100)</label>
-                    <input type="number" id="quality" value="80" min="1" max="100">
-                </div>
-                <div class="param-item">
-                    <label>帧率</label>
-                    <input type="number" id="fps" value="15" min="1" max="60">
-                </div>
-                <div class="param-item">
-                    <label>宽度 (像素)</label>
-                    <input type="number" id="width" value="" placeholder="留空=原尺寸">
-                </div>
-                <div class="param-item">
-                    <label>循环次数</label>
-                    <input type="number" id="loop" value="0" min="0" max="100" placeholder="0=无限">
-                </div>
-            </div>
-        </div>
-
-        <div class="card">
-            <h2>开始转换</h2>
-            <div style="text-align: center;">
-                <button class="btn btn-primary" id="convertBtn" onclick="startConvert()" style="padding: 15px 50px; font-size: 16px;">
-                    开始转换
-                </button>
-            </div>
-
-            <div class="progress" id="progress">
-                <div class="progress-bar">
-                    <div class="progress-bar-fill" id="progressBar"></div>
-                </div>
-                <p id="progressText" style="text-align: center; margin-top: 10px; color: #666;"></p>
-            </div>
-
-            <div class="status" id="status"></div>
-
-            <div class="file-list" id="fileList"></div>
-        </div>
+    <!-- 标题 -->
+    <div class="header">
+        <h1>MP4 转 WebP 转换器</h1>
+        <p>本地运行，保护隐私，无需上传</p>
     </div>
 
-    <script>
-        let selectedFile = '';
-        let selectedFolder = '';
-        let isBatchMode = false;
+    <!-- 上传卡片 -->
+    <div class="card" id="uploadCard">
 
-        function selectFile() {
-            const path = prompt('请输入视频文件路径:\n(如: /Users/xxx/video.mp4)');
-            if (path) {
-                selectedFile = path;
-                selectedFolder = '';
-                document.getElementById('filePath').value = path;
-                document.getElementById('folderPath').value = '';
-                isBatchMode = false;
-            }
+        <!-- 拖拽区 -->
+        <div class="drop-zone" id="dropZone" role="button" tabindex="0"
+             onclick="document.getElementById('fileInput').click()"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
+            <input type="file" id="fileInput" accept="video/mp4,.mp4,.avi,.mov,.mkv,.gif,.webm,.flv">
+
+            <div id="dropIdle">
+                <div class="drop-icon">📹</div>
+                <h3>拖拽 MP4 视频至此</h3>
+                <p>或点击此区域选择文件 · 支持 mp4 / avi / mov / mkv / gif / webm</p>
+            </div>
+        </div>
+
+        <!-- 文件信息 -->
+        <div class="file-info" id="fileInfo">
+            <div class="file-icon-wrap">🎬</div>
+            <div class="file-details">
+                <div class="file-name" id="fileName">—</div>
+                <div class="file-meta">
+                    <span id="fileSize">—</span>
+                    <span id="fileType">—</span>
+                </div>
+            </div>
+            <button class="file-remove" id="fileRemove" title="移除">✕</button>
+        </div>
+
+        <!-- 高级选项折叠 -->
+        <div class="advanced-toggle" id="advancedToggle" onclick="toggleAdvanced()">
+            <span>⚙️ 高级选项</span>
+            <span class="chevron">▼</span>
+        </div>
+
+        <div class="advanced-panel" id="advancedPanel">
+            <div class="adv-row">
+                <div class="adv-field">
+                    <label>输出质量</label>
+                    <select id="qualitySelect">
+                        <option value="60">低（文件小）</option>
+                        <option value="80" selected>中（推荐）</option>
+                        <option value="95">高（文件大）</option>
+                    </select>
+                </div>
+                <div class="adv-field">
+                    <label>循环播放</label>
+                    <select id="loopSelect">
+                        <option value="0" selected>无限循环</option>
+                        <option value="1">播放 1 次</option>
+                        <option value="3">播放 3 次</option>
+                    </select>
+                </div>
+            </div>
+            <div class="adv-row">
+                <div class="adv-field">
+                    <label>帧率 FPS</label>
+                    <div class="fps-slider-wrap">
+                        <input type="range" id="fpsRange" min="1" max="30" value="15">
+                        <span class="fps-value" id="fpsValue">15</span>
+                    </div>
+                </div>
+                <div class="adv-field">
+                    <label>宽度（像素）</label>
+                    <select id="widthSelect">
+                        <option value="">保持原始</option>
+                        <option value="320">320 px</option>
+                        <option value="480">480 px</option>
+                        <option value="640" selected>640 px</option>
+                        <option value="960">960 px</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- 转换按钮 -->
+        <button class="convert-btn idle" id="convertBtn" onclick="handleConvert()">
+            开始转换
+        </button>
+
+        <!-- 进度区 -->
+        <div class="progress-section" id="progressSection">
+            <div class="progress-track">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text">
+                <span id="progressMsg">正在读取文件...</span>
+                <span class="progress-percent" id="progressPercent">0%</span>
+            </div>
+        </div>
+
+        <!-- 状态提示 -->
+        <div class="status-msg" id="statusMsg"></div>
+    </div>
+
+    <!-- 完成卡片 -->
+    <div class="card done-section" id="doneSection">
+        <div class="done-icon">🎉</div>
+        <div class="done-title" id="doneTitle">转换成功！</div>
+        <div class="done-sub" id="doneSub">WebP 动图已生成</div>
+        <div class="done-ratio" id="doneRatio">
+            <span>📉</span>
+            <span id="ratioText">压缩了 0%</span>
+        </div>
+        <br>
+        <a class="download-btn" id="downloadBtn" href="#" download>
+            💾 保存 WebP
+        </a>
+        <button class="retry-btn" onclick="resetAll()">
+            🔄 继续转换
+        </button>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+</div>
+
+<script>
+    // ===== 状态定义 =====
+    const STATE = { IDLE: 0, READY: 1, CONVERTING: 2, DONE: 3, ERROR: 4 };
+    let currentState = STATE.IDLE;
+
+    // ===== 全局变量 =====
+    let selectedFile = null;    // File 对象（前端）
+    let uploadedPath = null;    // 服务器端文件路径
+    let uploadedFilename = null; // 服务器端文件名
+
+    // ===== DOM 引用 =====
+    const dropZone      = document.getElementById('dropZone');
+    const fileInput      = document.getElementById('fileInput');
+    const fileInfo       = document.getElementById('fileInfo');
+    const fileNameEl     = document.getElementById('fileName');
+    const fileSizeEl     = document.getElementById('fileSize');
+    const fileTypeEl     = document.getElementById('fileType');
+    const fileRemoveBtn  = document.getElementById('fileRemove');
+    const convertBtn     = document.getElementById('convertBtn');
+    const progressSec    = document.getElementById('progressSection');
+    const progressFill   = document.getElementById('progressFill');
+    const progressMsg    = document.getElementById('progressMsg');
+    const progressPct    = document.getElementById('progressPercent');
+    const statusMsg      = document.getElementById('statusMsg');
+    const doneSection    = document.getElementById('doneSection');
+    const uploadCard     = document.getElementById('uploadCard');
+    const doneTitle      = document.getElementById('doneTitle');
+    const doneSub        = document.getElementById('doneSub');
+    const ratioText      = document.getElementById('ratioText');
+    const downloadBtn    = document.getElementById('downloadBtn');
+    const toast          = document.getElementById('toast');
+    const advancedToggle = document.getElementById('advancedToggle');
+    const advancedPanel  = document.getElementById('advancedPanel');
+    const fpsRange       = document.getElementById('fpsRange');
+    const fpsValue       = document.getElementById('fpsValue');
+
+    // ===== FPS 滑块实时显示 =====
+    fpsRange.addEventListener('input', () => { fpsValue.textContent = fpsRange.value; });
+
+    // ===== 高级选项折叠 =====
+    function toggleAdvanced() {
+        advancedToggle.classList.toggle('open');
+        advancedPanel.classList.toggle('open');
+    }
+
+    // ===== 状态切换 =====
+    function setState(state) {
+        currentState = state;
+
+        convertBtn.disabled = false;
+
+        if (state === STATE.IDLE) {
+            convertBtn.className = 'convert-btn idle';
+            convertBtn.textContent = '开始转换';
+            convertBtn.disabled = true;
+        } else if (state === STATE.READY) {
+            convertBtn.className = 'convert-btn ready';
+            convertBtn.textContent = '开始转换';
+        } else if (state === STATE.CONVERTING) {
+            convertBtn.className = 'convert-btn';
+            convertBtn.textContent = '转换中...';
+            convertBtn.disabled = true;
+            progressFill.classList.remove('done');
+            progressFill.style.width = '0%';
+            progressPct.textContent = '0%';
+            progressMsg.textContent = '正在读取文件...';
+            progressSec.classList.add('show');
+            statusMsg.classList.remove('show');
+            doneSection.classList.remove('show');
+            uploadCard.style.display = 'block';
+        } else if (state === STATE.DONE) {
+            convertBtn.className = 'convert-btn ready';
+            convertBtn.textContent = '开始转换';
+            convertBtn.disabled = false;
+            progressFill.classList.add('done');
+            progressFill.style.width = '100%';
+            progressPct.textContent = '100%';
+            progressMsg.textContent = '转换完成！';
+            progressSec.classList.add('show');
+            uploadCard.style.display = 'none';
+            doneSection.classList.add('show');
+        } else if (state === STATE.ERROR) {
+            convertBtn.className = 'convert-btn ready';
+            convertBtn.textContent = '重试转换';
+            convertBtn.disabled = false;
+            progressSec.classList.remove('show');
+            uploadCard.style.display = 'block';
+            doneSection.classList.remove('show');
+        }
+    }
+
+    // ===== Toast 提示 =====
+    function showToast(msg, type = 'default') {
+        toast.textContent = msg;
+        toast.className = 'toast show' + (type !== 'default' ? ' ' + type : '');
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => { toast.classList.remove('show'); }, 3000);
+    }
+
+    // ===== 拖拽事件 =====
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+    });
+
+    dropZone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) processFile(files[0]);
+    });
+
+    // ===== 文件 input 变化 =====
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files.length > 0) processFile(fileInput.files[0]);
+    });
+
+    // ===== 处理文件 =====
+    function processFile(file) {
+        const validExts = ['mp4', 'avi', 'mov', 'mkv', 'gif', 'webm', 'flv'];
+        const ext = file.name.split('.').pop().toLowerCase();
+
+        if (!validExts.includes(ext)) {
+            showToast('不支持的文件格式，请选择视频文件', 'error');
+            return;
         }
 
-        function selectFolder() {
-            const path = prompt('请输入视频文件夹路径:\n(如: /Users/xxx/videos/)');
-            if (path) {
-                selectedFolder = path;
-                selectedFile = '';
-                document.getElementById('folderPath').value = path;
-                document.getElementById('filePath').value = '';
-                isBatchMode = true;
-            }
-        }
+        selectedFile = file;
 
-        function startConvert() {
-            const btn = document.getElementById('convertBtn');
-            const progress = document.getElementById('progress');
-            const status = document.getElementById('status');
-            const fileList = document.getElementById('fileList');
+        // 显示文件信息
+        fileNameEl.textContent = file.name;
+        fileSizeEl.textContent = formatSize(file.size);
+        fileTypeEl.textContent = ext.toUpperCase();
+        fileInfo.classList.add('show');
 
-            if (!selectedFile && !selectedFolder) {
-                status.className = 'status error';
-                status.textContent = '请先选择视频文件或文件夹';
-                return;
-            }
+        // 上传到服务器
+        uploadToServer(file);
+    }
 
-            btn.disabled = true;
-            progress.style.display = 'block';
-            status.className = 'status info';
-            status.textContent = '正在转换...';
-            status.style.display = 'block';
-            fileList.innerHTML = '';
+    // ===== 上传到服务器 =====
+    function uploadToServer(file) {
+        const formData = new FormData();
+        formData.append('video', file);
 
-            const data = {
-                quality: parseInt(document.getElementById('quality').value),
-                fps: parseInt(document.getElementById('fps').value),
-                width: document.getElementById('width').value || null,
-                loop: parseInt(document.getElementById('loop').value) || 0
-            };
+        showToast('正在上传视频...', 'default');
 
-            if (isBatchMode) {
-                data.folderPath = selectedFolder;
-                doConvert('/api/batch', data);
-            } else {
-                data.inputPath = selectedFile;
-                data.startTime = document.getElementById('startTime').value || null;
-                data.duration = document.getElementById('duration').value || null;
-                doConvert('/api/convert', data);
-            }
-        }
-
-        function doConvert(url, data) {
-            const progressBar = document.getElementById('progressBar');
-            const progressText = document.getElementById('progressText');
-            const status = document.getElementById('status');
-            const fileList = document.getElementById('fileList');
-            const btn = document.getElementById('convertBtn');
-
-            progressBar.style.width = '50%';
-            progressText.textContent = '正在处理视频...';
-
-            fetch('http://localhost:5001' + url, {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify(data)
-            })
-            .then(res => res.json())
-            .then(result => {
-                progressBar.style.width = '100%';
-
-                if (result.success) {
-                    status.className = 'status success';
-
-                    if (result.results) {
-                        let html = '';
-                        let successCount = 0;
-                        result.results.forEach(r => {
-                            if (r.success) {
-                                successCount++;
-                                html += `<div class="file-item success">
-                                    <span>${r.filename}</span>
-                                    <span>${r.inputSize} KB → ${r.outputSize} KB</span>
-                                </div>`;
-                            } else {
-                                html += `<div class="file-item error">
-                                    <span>${r.filename}</span>
-                                    <span>失败: ${r.error}</span>
-                                </div>`;
-                            }
-                        });
-                        status.textContent = `批量转换完成: 成功 ${successCount}/${result.results.length}`;
-                        fileList.innerHTML = html;
-                    } else {
-                        status.innerHTML = `
-                            转换成功!<br>
-                            <small>${result.inputSize} KB → ${result.outputSize} KB (压缩 ${result.ratio}%)</small><br>
-                            <a href="http://localhost:5001/output/${result.outputPath}" class="download-link" target="_blank">点击下载</a>
-                        `;
-                    }
+        fetch('/api/upload', { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    uploadedPath = data.path;
+                    uploadedFilename = data.filename;
+                    showToast('视频上传成功', 'success');
+                    setState(STATE.READY);
                 } else {
-                    status.className = 'status error';
-                    status.textContent = result.error || '转换失败';
+                    showToast(data.error || '上传失败', 'error');
+                    setState(STATE.IDLE);
                 }
             })
             .catch(err => {
-                status.className = 'status error';
-                status.textContent = '请求失败: ' + err.message;
-            })
-            .finally(() => {
-                btn.disabled = false;
-                setTimeout(() => {
-                    document.getElementById('progress').style.display = 'none';
-                    progressBar.style.width = '0%';
-                }, 1000);
+                showToast('网络错误：' + err.message, 'error');
+                setState(STATE.IDLE);
             });
-        }
-    </script>
+    }
+
+    // ===== 移除文件 =====
+    fileRemoveBtn.addEventListener('click', () => {
+        selectedFile = null;
+        uploadedPath = null;
+        uploadedFilename = null;
+        fileInput.value = '';
+        fileInfo.classList.remove('show');
+        setState(STATE.IDLE);
+    });
+
+    // ===== 开始转换 =====
+    function handleConvert() {
+        if (!uploadedPath || currentState === STATE.CONVERTING) return;
+
+        setState(STATE.CONVERTING);
+
+        // 模拟进度更新（真实进度由后端轮询或 WebSocket 获取）
+        simulateProgress();
+
+        const data = {
+            inputPath: uploadedPath,
+            quality: parseInt(document.getElementById('qualitySelect').value),
+            fps: parseInt(fpsRange.value),
+            width: document.getElementById('widthSelect').value || null,
+            loop: parseInt(document.getElementById('loopSelect').value)
+        };
+
+        fetch('/api/convert', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        })
+        .then(r => r.json())
+        .then(result => {
+            clearInterval(window._progressTimer);
+
+            if (result.success) {
+                // 完成
+                progressFill.style.width = '100%';
+                progressPct.textContent = '100%';
+                progressMsg.textContent = '转换完成！';
+
+                setTimeout(() => {
+                    setState(STATE.DONE);
+                    doneTitle.textContent = '转换成功！';
+                    doneSub.textContent = 'WebP 动图已生成';
+
+                    const ratio = result.ratio > 0
+                        ? `📉 压缩了 ${result.ratio}%（${result.inputSize} KB → ${result.outputSize} KB）`
+                        : `📊 ${result.inputSize} KB → ${result.outputSize} KB`;
+                    ratioText.textContent = ratio;
+
+                    downloadBtn.href = '/output/' + result.outputPath;
+                    downloadBtn.download = result.outputPath;
+                }, 600);
+
+            } else {
+                showToast(result.error || '转换失败', 'error');
+                setState(STATE.ERROR);
+            }
+        })
+        .catch(err => {
+            clearInterval(window._progressTimer);
+            showToast('请求失败：' + err.message, 'error');
+            setState(STATE.ERROR);
+        });
+    }
+
+    // ===== 模拟进度条 =====
+    function simulateProgress() {
+        let pct = 0;
+        const msgs = ['正在读取文件...', '提取视频帧...', '处理中...', '编码 WebP...', '即将完成...'];
+
+        window._progressTimer = setInterval(() => {
+            if (currentState !== STATE.CONVERTING) {
+                clearInterval(window._progressTimer);
+                return;
+            }
+            pct += Math.random() * 8 + 3;
+            if (pct > 92) { pct = 92; clearInterval(window._progressTimer); }
+            progressFill.style.width = pct + '%';
+            progressPct.textContent = Math.round(pct) + '%';
+            progressMsg.textContent = msgs[Math.min(Math.floor(pct / 20), msgs.length - 1)];
+        }, 500);
+    }
+
+    // ===== 重置 =====
+    function resetAll() {
+        selectedFile = null;
+        uploadedPath = null;
+        uploadedFilename = null;
+        fileInput.value = '';
+        fileInfo.classList.remove('show');
+        progressSec.classList.remove('show');
+        statusMsg.classList.remove('show');
+        doneSection.classList.remove('show');
+        uploadCard.style.display = 'block';
+        setState(STATE.IDLE);
+    }
+
+    // ===== 工具函数 =====
+    function formatSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    // ===== 初始化 =====
+    setState(STATE.IDLE);
+</script>
 </body>
 </html>

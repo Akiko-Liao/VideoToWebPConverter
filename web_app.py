@@ -19,6 +19,14 @@ TEMPLATE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.join(TEMPLATE_DIR, 'output')
 
 
+@app.after_request
+def _no_cache_html(response):
+    if request.path == '/' or request.path.endswith('.html'):
+        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        response.headers['Pragma'] = 'no-cache'
+    return response
+
+
 @app.route('/')
 def index():
     """首页"""
@@ -246,7 +254,7 @@ def main():
     print("视频转 WebP 转换工具")
     print("="*50)
     print("\n请在浏览器中打开以下地址:")
-    print("http://localhost:5000")
+    print("http://localhost:5001")
     print("\n按 Ctrl+C 停止服务\n")
 
     app.run(host='0.0.0.0', port=5001, debug=False)
