@@ -543,10 +543,37 @@
             .card { padding: 28px 20px; }
             .adv-row { grid-template-columns: 1fr; }
         }
+
+        /* 用 file:// 打开页面时提示（无法访问 /api） */
+        .file-protocol-warning {
+            display: none;
+            margin-bottom: 16px;
+            padding: 14px 18px;
+            border-radius: 12px;
+            background: #fef3c7;
+            color: #92400e;
+            font-size: 0.875rem;
+            font-weight: 600;
+            line-height: 1.5;
+            border: 1px solid #fcd34d;
+        }
+        .file-protocol-warning.show { display: block; }
+        .file-protocol-warning code {
+            font-size: 0.8125rem;
+            background: rgba(255,255,255,0.7);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
     </style>
 </head>
 <body>
 <div class="app">
+
+    <div class="file-protocol-warning" id="fileProtocolWarning" role="alert">
+        当前是<strong>直接打开 HTML 文件</strong>，页面无法连接转换服务，会出现「网络错误」。<br>
+        请在项目文件夹里运行 <code>python web_app.py</code>，然后在浏览器打开
+        <a href="http://localhost:5001/">http://localhost:5001</a>（不要双击打开本 HTML）。
+    </div>
 
     <!-- 标题 -->
     <div class="header">
@@ -672,6 +699,10 @@
 </div>
 
 <script>
+    if (location.protocol === 'file:') {
+        document.getElementById('fileProtocolWarning').classList.add('show');
+    }
+
     // ===== 状态定义 =====
     const STATE = { IDLE: 0, READY: 1, CONVERTING: 2, DONE: 3, ERROR: 4 };
     let currentState = STATE.IDLE;
@@ -836,7 +867,10 @@
                 }
             })
             .catch(err => {
-                showToast('网络错误：' + err.message, 'error');
+                const hint = location.protocol === 'file:'
+                    ? '请用 http://localhost:5001 打开页面（先运行 python web_app.py），不要直接双击 HTML。'
+                    : err.message;
+                showToast('网络错误：' + hint, 'error');
                 setState(STATE.IDLE);
             });
     }
@@ -904,7 +938,10 @@
         })
         .catch(err => {
             clearInterval(window._progressTimer);
-            showToast('请求失败：' + err.message, 'error');
+            const hint = location.protocol === 'file:'
+                ? '请用 http://localhost:5001 打开页面（先运行 python web_app.py）。'
+                : err.message;
+            showToast('请求失败：' + hint, 'error');
             setState(STATE.ERROR);
         });
     }
