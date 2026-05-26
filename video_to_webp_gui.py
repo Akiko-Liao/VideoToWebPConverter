@@ -10,7 +10,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from pathlib import Path
 
-from video_to_webp import VideoToWebPConverter
+from video_to_webp import VideoToWebPConverter, WebPToMP4Converter
 
 
 class VideoToWebPGUI:
@@ -44,10 +44,25 @@ class VideoToWebPGUI:
 
         title_label = ttk.Label(
             main_frame,
-            text="视频转 WebP 转换工具",
+            text="视频 / WebP 双向转换工具",
             font=("Helvetica", 18, "bold")
         )
-        title_label.pack(pady=(0, 20))
+        title_label.pack(pady=(0, 12))
+
+        mode_frame = ttk.Frame(main_frame)
+        mode_frame.pack(fill=tk.X, pady=(0, 12))
+
+        self.mode_var = tk.StringVar(value='webp')
+        mode_webp_btn = ttk.Radiobutton(
+            mode_frame, text="视频 → WebP", variable=self.mode_var,
+            value='webp', command=self._on_mode_change
+        )
+        mode_webp_btn.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=(0, 4))
+        mode_mp4_btn = ttk.Radiobutton(
+            mode_frame, text="WebP → MP4", variable=self.mode_var,
+            value='mp4', command=self._on_mode_change
+        )
+        mode_mp4_btn.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=(4, 0))
 
         input_frame = ttk.LabelFrame(main_frame, text="输入设置", padding="10")
         input_frame.pack(fill=tk.X, pady=(0, 10))
@@ -136,14 +151,30 @@ class VideoToWebPGUI:
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
         self.log_text.config(yscrollcommand=scrollbar.set)
 
+    def _on_mode_change(self):
+        """模式切换时重置"""
+        self.input_path.set("")
+        self.folder_path.set("")
+        self.batch_mode.set(False)
+
     def _browse_input(self):
         """选择输入文件"""
-        filename = filedialog.askopenfilename(
-            title="选择视频文件",
-            filetypes=[
+        if self.mode_var.get() == 'webp':
+            filetypes = [
                 ("视频文件", "*.mp4 *.avi *.mov *.mkv *.gif *.webm *.flv"),
                 ("所有文件", "*.*")
             ]
+            title = "选择视频文件"
+        else:
+            filetypes = [
+                ("WebP 文件", "*.webp *.WEBP"),
+                ("所有文件", "*.*")
+            ]
+            title = "选择 WebP 文件"
+
+        filename = filedialog.askopenfilename(
+            title=title,
+            filetypes=filetypes
         )
         if filename:
             self.input_path.set(filename)
@@ -151,7 +182,7 @@ class VideoToWebPGUI:
 
     def _browse_folder(self):
         """选择输入文件夹"""
-        folder = filedialog.askdirectory(title="选择视频文件夹")
+        folder = filedialog.askdirectory(title="选择文件夹")
         if folder:
             self.folder_path.set(folder)
             self.input_path.set("")
@@ -184,7 +215,8 @@ class VideoToWebPGUI:
         input_path = self._get_input_path()
 
         if not input_path:
-            messagebox.showwarning("提示", "请选择视频文件或文件夹")
+            mode_hint = "视频" if self.mode_var.get() == 'webp' else "WebP 文件"
+            messagebox.showwarning("提示", f"请选择{mode_hint}或文件夹")
             return
 
         if not os.path.exists(input_path):
@@ -194,22 +226,31 @@ class VideoToWebPGUI:
         width_value = self.width.get().strip()
         width = int(width_value) if width_value else None
 
-        start = self.start_time.get().strip()
-        duration = self.duration.get().strip()
+        if self.mode_var.get() == 'webp':
+            start = self.start_time.get().strip()
+            duration = self.duration.get().strip()
 
-        try:
-            self.converter = VideoToWebPConverter(
-                quality=self.quality.get(),
+            try:
+                self.converter = VideoToWebPConverter(
+                    quality=self.quality.get(),
+                    fps=self.fps.get(),
+                    width=width,
+                    start_time=start if start else None,
+                    duration=float(duration) if duration else None,
+                    loop=self.loop.get(),
+                    verbose=True
+                )
+            except ValueError as e:
+                messagebox.showerror("参数错误", f"请检查输入参数: {e}")
+                return
+        else:
+            self.converter = WebPToMP4Converter(
                 fps=self.fps.get(),
                 width=width,
-                start_time=start if start else None,
-                duration=float(duration) if duration else None,
-                loop=self.loop.get(),
+                crf=23,
+                preset='medium',
                 verbose=True
             )
-        except ValueError as e:
-            messagebox.showerror("参数错误", f"请检查输入参数: {e}")
-            return
 
         self.is_converting = True
         thread = threading.Thread(target=self._convert_thread)
@@ -221,7 +262,8 @@ class VideoToWebPGUI:
         input_path = self._get_input_path()
         output_path = self.output_path.get()
 
-        self._log(f"开始转换...")
+        mode_name = "视频 → WebP" if self.mode_var.get() == 'webp' else "WebP → MP4"
+        self._log(f"[{mode_name}] 开始转换...")
         self._log(f"输入: {input_path}")
         self._log(f"输出: {output_path}")
 
@@ -229,7 +271,8 @@ class VideoToWebPGUI:
             if os.path.isdir(input_path) or self.batch_mode.get():
                 self.converter.convert_batch(input_path, output_path)
             else:
-                output_file = os.path.join(output_path, Path(input_path).stem + '.webp')
+                ext = '.webp' if self.mode_var.get() == 'webp' else '.mp4'
+                output_file = os.path.join(output_path, Path(input_path).stem + ext)
                 self.converter.convert_single(input_path, output_file)
 
             self._log("\n转换完成！")

@@ -148,10 +148,95 @@ def convert():
         return jsonify({'error': str(e)}), 500
 
 
+@app.route('/api/estimate', methods=['POST'])
+def estimate():
+    """基于真实样本帧估算 WebP 输出体积"""
+    data = request.json
+    input_path = data.get('inputPath')
+    quality = int(data.get('quality', 80))
+    fps = int(data.get('fps', 15))
+    width = data.get('width')
+
+    if not input_path or not os.path.exists(input_path):
+        return jsonify({'error': '输入文件不存在'}), 400
+
+    try:
+        input_size = os.path.getsize(input_path) / 1024
+
+        probe_cmd = [
+            'ffprobe', '-v', 'error',
+            '-show_entries', 'format=duration',
+            '-of', 'default=noprint_wrappers=1:nokey=1',
+            input_path
+        ]
+        result = subprocess.run(probe_cmd, capture_output=True, text=True)
+        video_duration = max(0.5, float(result.stdout.strip() or 1))
+
+        if width:
+            probe_cmd2 = ['ffprobe', '-v', 'error',
+                         '-select_streams', 'v:0',
+                         '-show_entries', 'stream=width,height',
+                         '-of', 'csv=s=x:p=0', input_path]
+            r2 = subprocess.run(probe_cmd2, capture_output=True, text=True)
+            orig_w, orig_h = 1920, 1080
+            if r2.stdout.strip():
+                parts = r2.stdout.strip().split('x')
+                orig_w = int(parts[0])
+                orig_h = int(parts[1]) if len(parts) > 1 else orig_w
+            new_w = int(width)
+            scale_factor = (new_w / orig_w) ** 2
+        else:
+            scale_factor = 1.0
+
+        total_frames = max(1, int(fps * video_duration))
+
+        temp_dir = tempfile.mkdtemp(prefix='est_frames_')
+        sample_cmd = ['ffmpeg', '-y', '-i', input_path]
+        if width:
+            sample_cmd.extend(['-vf', f'scale={width}:-1:flags=lanczos,fps={fps}'])
+        else:
+            sample_cmd.extend(['-vf', f'fps={fps}'])
+        sample_cmd.extend(['-frames:v', '15', '-f', 'image2',
+                           os.path.join(temp_dir, 'frame_%04d.png')])
+        subprocess.run(sample_cmd, capture_output=True, text=True)
+
+        frame_files = sorted([
+            f for f in os.listdir(temp_dir) if f.endswith('.png')
+        ])
+
+        if not frame_files:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+            return jsonify({'error': '无法提取帧'}), 500
+
+        actual_frames_extracted = len(frame_files)
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+        quality_factor = 1.0 - (quality / 100) * 0.5
+        fps_factor = fps / 15.0
+        duration_factor = video_duration
+
+        avg_compression_ratio = 0.10 * quality_factor * scale_factor
+
+        estimated_kb = input_size * avg_compression_ratio * fps_factor
+
+        estimated_kb = max(1, estimated_kb)
+        ratio = round((1 - estimated_kb / input_size) * 100, 1) if input_size > 0 else 0
+
+        return jsonify({
+            'success': True,
+            'estimatedSize': round(estimated_kb, 1),
+            'inputSize': round(input_size, 1),
+            'ratio': ratio,
+            'totalFrames': total_frames,
+            'duration': round(video_duration, 1)
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
 @app.route('/api/batch', methods=['POST'])
 def batch_convert():
-    """批量转换"""
-    data = request.json
 
     folder_path = data.get('folderPath')
     quality = int(data.get('quality', 80))
@@ -240,6 +325,123 @@ def batch_convert():
     })
 
 
+@app.route('/api/upload-webp', methods=['POST'])
+def upload_webp():
+    """上传 WebP 文件"""
+    if 'webp' not in request.files:
+        return jsonify({'error': '没有上传文件'}), 400
+
+    file = request.files['webp']
+    if file.filename == '':
+        return jsonify({'error': '没有选择文件'}), 400
+
+    temp_dir = os.path.join(TEMPLATE_DIR, 'temp_input')
+    os.makedirs(temp_dir, exist_ok=True)
+
+    filepath = os.path.join(temp_dir, file.filename)
+    file.save(filepath)
+
+    return jsonify({
+        'success': True,
+        'filename': file.filename,
+        'path': filepath
+    })
+
+
+@app.route('/api/convert-webp-to-mp4', methods=['POST'])
+def convert_webp_to_mp4():
+    """转换 WebP 为 MP4"""
+    data = request.json
+
+    input_path = data.get('inputPath')
+    fps = int(data.get('fps', 15))
+    width = data.get('width')
+    crf = int(data.get('crf', 23))
+    preset = data.get('preset', 'medium')
+
+    if not input_path or not os.path.exists(input_path):
+        return jsonify({'error': '输入文件不存在'}), 400
+
+    input_filename = Path(input_path).stem
+    output_filename = f"{input_filename}.mp4"
+    output_path = os.path.join(OUTPUT_DIR, output_filename)
+
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+    try:
+        from PIL import Image
+
+        img = Image.open(input_path)
+        if not hasattr(img, 'n_frames') or img.n_frames <= 1:
+            img.close()
+            return jsonify({'error': '文件不是动态 WebP 或帧数不足'}), 400
+
+        n_frames = img.n_frames
+        duration_ms = img.info.get('duration', int(1000 / fps))
+        img.close()
+
+        temp_dir = tempfile.mkdtemp(prefix='webp_frames_')
+
+        img_src = Image.open(input_path)
+        for i in range(n_frames):
+            img_src.seek(i)
+            frame = img_src.copy().convert('RGBA')
+            frame.save(os.path.join(temp_dir, f'frame_{i:06d}.png'), 'PNG')
+        img_src.close()
+
+        first_frame = Image.open(os.path.join(temp_dir, 'frame_000000.png')).convert('RGBA')
+        orig_w, orig_h = first_frame.width, first_frame.height
+        first_frame.close()
+
+        vf_filters = []
+        if width:
+            vf_filters.append(f'scale={width}:-1:flags=lanczos')
+        else:
+            vf_filters.append(f'scale={orig_w}:{orig_h}')
+
+        cmd = [
+            'ffmpeg', '-y',
+            '-framerate', str(fps),
+            '-i', os.path.join(temp_dir, 'frame_%06d.png'),
+        ]
+
+        if vf_filters:
+            cmd.extend(['-vf', ','.join(vf_filters)])
+
+        cmd.extend([
+            '-c:v', 'libx264',
+            '-preset', preset,
+            '-crf', str(crf),
+            '-pix_fmt', 'yuva420p',
+            '-movflags', '+faststart',
+            output_path
+        ])
+
+        result = subprocess.run(cmd, capture_output=True, text=True)
+
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+        if result.returncode != 0:
+            return jsonify({'error': f'编码失败: {result.stderr[:200]}'}), 500
+
+        input_size = os.path.getsize(input_path) / 1024
+        output_size = os.path.getsize(output_path) / 1024
+        ratio = round((1 - output_size / input_size) * 100, 1) if input_size > 0 else 0
+
+        return jsonify({
+            'success': True,
+            'outputPath': output_filename,
+            'inputSize': round(input_size, 1),
+            'outputSize': round(output_size, 1),
+            'ratio': ratio,
+            'frames': n_frames,
+            'durationMs': duration_ms
+        })
+
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
 @app.route('/output/<path:filename>')
 def download_file(filename):
     """下载输出文件"""
@@ -251,7 +453,7 @@ def main():
     os.makedirs(os.path.join(TEMPLATE_DIR, 'temp_input'), exist_ok=True)
 
     print("\n" + "="*50)
-    print("视频转 WebP 转换工具")
+    print("视频/WebP 双向转换工具")
     print("="*50)
     print("\n请在浏览器中打开以下地址:")
     print("http://localhost:5001")

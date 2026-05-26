@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <title>MP4 转 WebP</title>
+    <title>视频 / WebP 转换器</title>
     <style>
         /* ===== 变量 ===== */
         :root {
@@ -45,6 +45,44 @@
         .app {
             width: 100%;
             max-width: 560px;
+        }
+
+        /* ===== 模式切换 ===== */
+        .mode-switch {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            background: #e2e8f0;
+            border-radius: 14px;
+            padding: 4px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 12px;
+            border: none;
+            border-radius: 10px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            background: transparent;
+            color: var(--text-secondary);
+        }
+
+        .mode-btn:hover:not(.active) {
+            background: rgba(255,255,255,0.6);
+            color: var(--text-primary);
+        }
+
+        .mode-btn.active {
+            background: white;
+            color: var(--accent);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
         }
 
         /* ===== 标题区 ===== */
@@ -564,6 +602,133 @@
             padding: 2px 6px;
             border-radius: 4px;
         }
+
+        /* ===== 预估结果区 ===== */
+        .estimate-section {
+            display: none;
+            margin-top: 16px;
+            animation: fadeInUp 0.3s ease;
+        }
+
+        .estimate-section.show { display: block; }
+
+        .estimate-inner {
+            background: linear-gradient(135deg, #f0f4ff 0%, #fafbff 100%);
+            border: 1.5px solid #dde3ff;
+            border-radius: 16px;
+            padding: 20px;
+        }
+
+        .estimate-section.analyzing .estimate-inner {
+            background: linear-gradient(135deg, #f0f4ff 0%, #fafbff 100%);
+        }
+
+        .estimate-bar-wrap {
+            margin-bottom: 16px;
+        }
+
+        .estimate-bar-bg {
+            height: 12px;
+            background: #e2e8f0;
+            border-radius: 6px;
+            overflow: hidden;
+            display: flex;
+        }
+
+        .estimate-bar-orig {
+            height: 100%;
+            background: #cbd5e1;
+            transition: width 0.5s ease;
+        }
+
+        .estimate-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), #818cf8);
+            border-radius: 6px;
+            transition: width 0.5s ease;
+            min-width: 2px;
+        }
+
+        .estimate-bar-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 6px;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .estimate-stats {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .est-col {
+            flex: 1;
+            text-align: center;
+        }
+
+        .est-label {
+            display: block;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+            font-weight: 500;
+        }
+
+        .est-value {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .est-value.orig {
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .est-center {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .est-arrow {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+        }
+
+        .est-ratio-badge {
+            background: var(--success-light);
+            color: #16a34a;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8125rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .est-ratio-badge.negative {
+            background: var(--danger-light);
+            color: var(--danger);
+        }
+
+        .est-ratio-badge.analyzing {
+            background: var(--accent-light);
+            color: var(--accent);
+        }
+
+        .estimate-note {
+            margin-top: 12px;
+            text-align: center;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            display: none;
+        }
+
+        .estimate-note.show { display: block; }
     </style>
 </head>
 <body>
@@ -577,8 +742,18 @@
 
     <!-- 标题 -->
     <div class="header">
-        <h1>MP4 转 WebP 转换器</h1>
+        <h1>视频 / WebP 双向转换器</h1>
         <p>本地运行，保护隐私，无需上传</p>
+    </div>
+
+    <!-- 模式切换 -->
+    <div class="mode-switch">
+        <button class="mode-btn active" id="modeWebp" onclick="setMode('webp')">
+            <span>📹</span> 视频 → WebP
+        </button>
+        <button class="mode-btn" id="modeMp4" onclick="setMode('mp4')">
+            <span>🖼️</span> WebP → MP4
+        </button>
     </div>
 
     <!-- 上传卡片 -->
@@ -591,9 +766,9 @@
             <input type="file" id="fileInput" accept="video/mp4,.mp4,.avi,.mov,.mkv,.gif,.webm,.flv">
 
             <div id="dropIdle">
-                <div class="drop-icon">📹</div>
-                <h3>拖拽 MP4 视频至此</h3>
-                <p>或点击此区域选择文件 · 支持 mp4 / avi / mov / mkv / gif / webm</p>
+                <div class="drop-icon" id="dropIcon">📹</div>
+                <h3 id="dropTitle">拖拽视频至此</h3>
+                <p id="dropSub">或点击此区域选择文件 · 支持 mp4 / avi / mov / mkv / gif / webm</p>
             </div>
         </div>
 
@@ -617,22 +792,47 @@
         </div>
 
         <div class="advanced-panel" id="advancedPanel">
-            <div class="adv-row">
-                <div class="adv-field">
-                    <label>输出质量</label>
-                    <select id="qualitySelect">
-                        <option value="60">低（文件小）</option>
-                        <option value="80" selected>中（推荐）</option>
-                        <option value="95">高（文件大）</option>
-                    </select>
+            <!-- 视频 -> WebP 选项 -->
+            <div id="advWebpPanel">
+                <div class="adv-row">
+                    <div class="adv-field">
+                        <label>输出质量</label>
+                        <select id="qualitySelect">
+                            <option value="60">低（文件小）</option>
+                            <option value="80" selected>中（推荐）</option>
+                            <option value="95">高（文件大）</option>
+                        </select>
+                    </div>
+                    <div class="adv-field">
+                        <label>循环播放</label>
+                        <select id="loopSelect">
+                            <option value="0" selected>无限循环</option>
+                            <option value="1">播放 1 次</option>
+                            <option value="3">播放 3 次</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="adv-field">
-                    <label>循环播放</label>
-                    <select id="loopSelect">
-                        <option value="0" selected>无限循环</option>
-                        <option value="1">播放 1 次</option>
-                        <option value="3">播放 3 次</option>
-                    </select>
+            </div>
+            <!-- WebP -> MP4 选项 -->
+            <div id="advMp4Panel" style="display:none">
+                <div class="adv-row">
+                    <div class="adv-field">
+                        <label>编码质量 (CRF)</label>
+                        <select id="crfSelect">
+                            <option value="18">高质量 (18)</option>
+                            <option value="23" selected>中等 (23)</option>
+                            <option value="28">低体积 (28)</option>
+                        </select>
+                    </div>
+                    <div class="adv-field">
+                        <label>编码速度</label>
+                        <select id="presetSelect">
+                            <option value="ultrafast">极速</option>
+                            <option value="fast">快速</option>
+                            <option value="medium" selected>中等</option>
+                            <option value="slow">慢速（体积小）</option>
+                        </select>
+                    </div>
                 </div>
             </div>
             <div class="adv-row">
@@ -652,6 +852,40 @@
                         <option value="640" selected>640 px</option>
                         <option value="960">960 px</option>
                     </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- 预估结果区 -->
+        <div class="estimate-section" id="estimateSection">
+            <div class="estimate-inner">
+                <div class="estimate-bar-wrap">
+                    <div class="estimate-bar-bg">
+                        <div class="estimate-bar-fill" id="estimateBarFill"></div>
+                    </div>
+                    <div class="estimate-bar-labels">
+                        <span>原文件</span>
+                        <span>预估输出</span>
+                    </div>
+                </div>
+                <div class="estimate-stats">
+                    <div class="est-col">
+                        <span class="est-label">原文件</span>
+                        <span class="est-value orig" id="estOrigSize">—</span>
+                    </div>
+                    <div class="est-center">
+                        <span class="est-arrow">→</span>
+                        <div class="est-ratio-badge" id="estRatioBadge">
+                            <span id="estRatioText">—</span>
+                        </div>
+                    </div>
+                    <div class="est-col">
+                        <span class="est-label">预估输出</span>
+                        <span class="est-value" id="estNewSize">—</span>
+                    </div>
+                </div>
+                <div class="estimate-note" id="estimateNote">
+                    <span id="estimateNoteText"></span>
                 </div>
             </div>
         </div>
@@ -687,7 +921,7 @@
         </div>
         <br>
         <a class="download-btn" id="downloadBtn" href="#" download>
-            💾 保存 WebP
+            💾 保存文件
         </a>
         <button class="retry-btn" onclick="resetAll()">
             🔄 继续转换
@@ -706,11 +940,12 @@
     // ===== 状态定义 =====
     const STATE = { IDLE: 0, READY: 1, CONVERTING: 2, DONE: 3, ERROR: 4 };
     let currentState = STATE.IDLE;
+    let currentMode = 'webp'; // 'webp' | 'mp4'
 
     // ===== 全局变量 =====
-    let selectedFile = null;    // File 对象（前端）
-    let uploadedPath = null;    // 服务器端文件路径
-    let uploadedFilename = null; // 服务器端文件名
+    let selectedFile = null;
+    let uploadedPath = null;
+    let uploadedFilename = null;
 
     // ===== DOM 引用 =====
     const dropZone      = document.getElementById('dropZone');
@@ -737,14 +972,139 @@
     const advancedPanel  = document.getElementById('advancedPanel');
     const fpsRange       = document.getElementById('fpsRange');
     const fpsValue       = document.getElementById('fpsValue');
+    const estimateSection = document.getElementById('estimateSection');
+    const estOrigSize     = document.getElementById('estOrigSize');
+    const estNewSize      = document.getElementById('estNewSize');
+    const estRatioText    = document.getElementById('estRatioText');
+    const estRatioBadge   = document.getElementById('estRatioBadge');
+    const estBarFill      = document.getElementById('estimateBarFill');
+    const estimateNote    = document.getElementById('estimateNote');
+    const estimateNoteText = document.getElementById('estimateNoteText');
+
+    let estimateDebounceTimer = null;
+
+    // ===== 模式切换 =====
+    function setMode(mode) {
+        currentMode = mode;
+        document.getElementById('modeWebp').classList.toggle('active', mode === 'webp');
+        document.getElementById('modeMp4').classList.toggle('active', mode === 'mp4');
+
+        // 更新拖拽区文字
+        document.getElementById('dropIcon').textContent = mode === 'webp' ? '📹' : '🖼️';
+        document.getElementById('dropTitle').textContent = mode === 'webp' ? '拖拽视频至此' : '拖拽 WebP 文件至此';
+        document.getElementById('dropSub').textContent = mode === 'webp'
+            ? '支持 mp4 / avi / mov / mkv / gif / webm'
+            : '支持 .webp 动图文件';
+
+        // 更新文件 input accept
+        fileInput.accept = mode === 'webp'
+            ? 'video/mp4,.mp4,.avi,.mov,.mkv,.gif,.webm,.flv'
+            : '.webp,.WEBP';
+
+        // 更新高级选项面板
+        document.getElementById('advWebpPanel').style.display = mode === 'webp' ? '' : 'none';
+        document.getElementById('advMp4Panel').style.display = mode === 'webp' ? 'none' : '';
+
+        // 重置
+        resetAll();
+    }
 
     // ===== FPS 滑块实时显示 =====
-    fpsRange.addEventListener('input', () => { fpsValue.textContent = fpsRange.value; });
+    fpsRange.addEventListener('input', () => {
+        fpsValue.textContent = fpsRange.value;
+        if (currentMode === 'webp') triggerEstimate();
+    });
 
     // ===== 高级选项折叠 =====
     function toggleAdvanced() {
         advancedToggle.classList.toggle('open');
         advancedPanel.classList.toggle('open');
+    }
+
+    document.getElementById('qualitySelect').addEventListener('change', triggerEstimate);
+    document.getElementById('widthSelect').addEventListener('change', triggerEstimate);
+    document.getElementById('loopSelect').addEventListener('change', triggerEstimate);
+
+    // ===== 预估函数 (仅视频模式) =====
+    function triggerEstimate() {
+        if (!uploadedPath || currentState === STATE.CONVERTING) return;
+        if (currentMode !== 'webp') {
+            estimateSection.classList.remove('show');
+            return;
+        }
+        clearTimeout(estimateDebounceTimer);
+        estimateDebounceTimer = setTimeout(runEstimate, 400);
+    }
+
+    function runEstimate() {
+        if (!uploadedPath || currentState === STATE.CONVERTING) return;
+
+        estRatioBadge.textContent = '分析中...';
+        estRatioBadge.className = 'est-ratio-badge analyzing';
+        estNewSize.textContent = '—';
+        estRatioText.textContent = '—';
+        estimateSection.classList.add('show');
+        estimateSection.classList.add('analyzing');
+        estimateNote.classList.remove('show');
+
+        const data = {
+            inputPath: uploadedPath,
+            quality: parseInt(document.getElementById('qualitySelect').value),
+            fps: parseInt(fpsRange.value),
+            width: document.getElementById('widthSelect').value || null
+        };
+
+        fetch('/api/estimate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        })
+        .then(r => r.json())
+        .then(result => {
+            estimateSection.classList.remove('analyzing');
+            if (!result.success) {
+                estRatioBadge.textContent = '预估失败';
+                estRatioBadge.className = 'est-ratio-badge';
+                return;
+            }
+
+            const origKB = result.inputSize;
+            const estKB = result.estimatedSize;
+            const ratio = result.ratio;
+
+            estOrigSize.textContent = formatSizeKB(origKB);
+            estNewSize.textContent = formatSizeKB(estKB);
+
+            if (ratio > 0) {
+                estRatioText.textContent = `预估压缩 ${ratio}%`;
+                estRatioBadge.className = 'est-ratio-badge';
+            } else {
+                estRatioText.textContent = `预估增大 ${Math.abs(ratio)}%`;
+                estRatioBadge.className = 'est-ratio-badge negative';
+            }
+
+            const barWidth = Math.min(100, (estKB / origKB) * 100);
+            estBarFill.style.width = Math.max(3, barWidth) + '%';
+
+            const note = [];
+            note.push(`帧数约 ${result.totalFrames}，时长约 ${result.duration} 秒`);
+            if (result.totalFrames > 300) note.push('帧数较多，建议降低 FPS');
+            if (ratio < -20) note.push('预估体积可能增大，可尝试降低质量或分辨率');
+            if (note.length > 0) {
+                estimateNoteText.textContent = note.join(' · ');
+                estimateNote.classList.add('show');
+            }
+        })
+        .catch(() => {
+            estimateSection.classList.remove('analyzing');
+            estimateSection.classList.remove('show');
+        });
+    }
+
+    function formatSizeKB(kb) {
+        if (kb < 1) return kb.toFixed(1) + ' KB';
+        if (kb < 1024) return Math.round(kb) + ' KB';
+        return (kb / 1024).toFixed(2) + ' MB';
     }
 
     // ===== 状态切换 =====
@@ -826,41 +1186,52 @@
 
     // ===== 处理文件 =====
     function processFile(file) {
-        const validExts = ['mp4', 'avi', 'mov', 'mkv', 'gif', 'webm', 'flv'];
-        const ext = file.name.split('.').pop().toLowerCase();
-
-        if (!validExts.includes(ext)) {
-            showToast('不支持的文件格式，请选择视频文件', 'error');
-            return;
+        if (currentMode === 'webp') {
+            const validExts = ['mp4', 'avi', 'mov', 'mkv', 'gif', 'webm', 'flv'];
+            const ext = file.name.split('.').pop().toLowerCase();
+            if (!validExts.includes(ext)) {
+                showToast('不支持的文件格式，请选择视频文件', 'error');
+                return;
+            }
+        } else {
+            const ext = file.name.split('.').pop().toLowerCase();
+            if (ext !== 'webp') {
+                showToast('WebP 模式仅支持 .webp 文件', 'error');
+                return;
+            }
         }
 
         selectedFile = file;
 
-        // 显示文件信息
         fileNameEl.textContent = file.name;
         fileSizeEl.textContent = formatSize(file.size);
-        fileTypeEl.textContent = ext.toUpperCase();
+        fileTypeEl.textContent = currentMode === 'webp'
+            ? file.name.split('.').pop().toUpperCase()
+            : 'WebP';
         fileInfo.classList.add('show');
 
-        // 上传到服务器
         uploadToServer(file);
     }
 
     // ===== 上传到服务器 =====
     function uploadToServer(file) {
         const formData = new FormData();
-        formData.append('video', file);
+        const fieldName = currentMode === 'webp' ? 'video' : 'webp';
+        formData.append(fieldName, file);
 
-        showToast('正在上传视频...', 'default');
+        showToast('正在上传...', 'default');
 
-        fetch('/api/upload', { method: 'POST', body: formData })
+        const apiUrl = currentMode === 'webp' ? '/api/upload' : '/api/upload-webp';
+
+        fetch(apiUrl, { method: 'POST', body: formData })
             .then(r => r.json())
             .then(data => {
                 if (data.success) {
                     uploadedPath = data.path;
                     uploadedFilename = data.filename;
-                    showToast('视频上传成功', 'success');
+                    showToast('上传成功', 'success');
                     setState(STATE.READY);
+                    if (currentMode === 'webp') runEstimate();
                 } else {
                     showToast(data.error || '上传失败', 'error');
                     setState(STATE.IDLE);
@@ -882,6 +1253,7 @@
         uploadedFilename = null;
         fileInput.value = '';
         fileInfo.classList.remove('show');
+        estimateSection.classList.remove('show');
         setState(STATE.IDLE);
     });
 
@@ -890,19 +1262,31 @@
         if (!uploadedPath || currentState === STATE.CONVERTING) return;
 
         setState(STATE.CONVERTING);
-
-        // 模拟进度更新（真实进度由后端轮询或 WebSocket 获取）
         simulateProgress();
 
-        const data = {
-            inputPath: uploadedPath,
-            quality: parseInt(document.getElementById('qualitySelect').value),
-            fps: parseInt(fpsRange.value),
-            width: document.getElementById('widthSelect').value || null,
-            loop: parseInt(document.getElementById('loopSelect').value)
-        };
+        let data, apiUrl;
 
-        fetch('/api/convert', {
+        if (currentMode === 'webp') {
+            data = {
+                inputPath: uploadedPath,
+                quality: parseInt(document.getElementById('qualitySelect').value),
+                fps: parseInt(fpsRange.value),
+                width: document.getElementById('widthSelect').value || null,
+                loop: parseInt(document.getElementById('loopSelect').value)
+            };
+            apiUrl = '/api/convert';
+        } else {
+            data = {
+                inputPath: uploadedPath,
+                fps: parseInt(fpsRange.value),
+                width: document.getElementById('widthSelect').value || null,
+                crf: parseInt(document.getElementById('crfSelect').value),
+                preset: document.getElementById('presetSelect').value
+            };
+            apiUrl = '/api/convert-webp-to-mp4';
+        }
+
+        fetch(apiUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data)
@@ -912,23 +1296,26 @@
             clearInterval(window._progressTimer);
 
             if (result.success) {
-                // 完成
                 progressFill.style.width = '100%';
                 progressPct.textContent = '100%';
                 progressMsg.textContent = '转换完成！';
 
                 setTimeout(() => {
                     setState(STATE.DONE);
+
+                    const isMp4 = currentMode === 'mp4';
                     doneTitle.textContent = '转换成功！';
-                    doneSub.textContent = 'WebP 动图已生成';
+                    doneSub.textContent = isMp4 ? 'MP4 视频已生成' : 'WebP 动图已生成';
 
                     const ratio = result.ratio > 0
-                        ? `📉 压缩了 ${result.ratio}%（${result.inputSize} KB → ${result.outputSize} KB）`
-                        : `📊 ${result.inputSize} KB → ${result.outputSize} KB`;
+                        ? `${isMp4 ? '体积' : '压缩'}: ${result.inputSize} KB → ${result.outputSize} KB`
+                        : `${isMp4 ? '体积' : '压缩'}: ${result.inputSize} KB → ${result.outputSize} KB`;
                     ratioText.textContent = ratio;
 
+                    const ext = isMp4 ? '.mp4' : '.webp';
                     downloadBtn.href = '/output/' + result.outputPath;
                     downloadBtn.download = result.outputPath;
+                    downloadBtn.innerHTML = isMp4 ? '💾 保存 MP4' : '💾 保存 WebP';
                 }, 600);
 
             } else {
@@ -949,7 +1336,7 @@
     // ===== 模拟进度条 =====
     function simulateProgress() {
         let pct = 0;
-        const msgs = ['正在读取文件...', '提取视频帧...', '处理中...', '编码 WebP...', '即将完成...'];
+        const msgs = ['正在读取文件...', '提取帧...', '处理中...', '编码中...', '即将完成...'];
 
         window._progressTimer = setInterval(() => {
             if (currentState !== STATE.CONVERTING) {
@@ -974,6 +1361,7 @@
         progressSec.classList.remove('show');
         statusMsg.classList.remove('show');
         doneSection.classList.remove('show');
+        estimateSection.classList.remove('show');
         uploadCard.style.display = 'block';
         setState(STATE.IDLE);
     }
